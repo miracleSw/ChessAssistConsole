@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime logs, local stats & machine-specific calibration/templates
+logs/
+*.log
+calibration.json
+
+# Large local engine binaries (place Stockfish .exe in vendor/stockfish/)
+vendor/stockfish/*.exe
+*.bin
+
+# Backups, scratch & OS clutter
+*.bak
+*.tmp
+.impeccable/
+.DS_Store
+Thumbs.db

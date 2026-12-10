@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en" data-theme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crawl — Chess Assist Console</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="shell">
+  <header id="top">
+    <div id="brand">
+      <div class="logo">
+        <span class="logo-mark" aria-hidden="true"></span>
+        <span class="word">CRAWL</span>
+      </div>
+      <div id="state-pill" data-mode="unconfigured" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="state-text">Connecting…</span>
+      </div>
+    </div>
+
+    <div id="top-actions">
+      <div class="act-group">
+        <button class="btn primary" id="btn-start" title="Start or Stop loop (Ctrl+Shift+S)">
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" id="start-svg"><path d="M2 1 L9 5 L2 9 Z" fill="currentColor"/></svg>
+          <span id="start-label">Start</span>
+        </button>
+        <button class="btn" id="btn-pause" title="Pause / Resume automatic moves" disabled>Pause</button>
+        <button class="btn accent" id="btn-playnow" title="Skip remaining wait and play chosen move now" hidden>Move Now</button>
+      </div>
+
+      <div class="act-group">
+        <button class="btn" id="btn-resync" title="Force-sync board position &amp; re-analyse immediately if stuck">Sync Board</button>
+        <button class="btn" id="btn-autoalign" title="Auto-detect and lock onto visible chessboard immediately">Auto-Align</button>
+        <button class="btn" id="btn-calib" title="Open visual board calibration tool (Ctrl+Shift+C)">Calibrate</button>
+        <button class="btn toggle" id="btn-overlay" title="Click-through arrow overlay directly over fullscreen chess.com">
+          <span class="t-dot" aria-hidden="true"></span>HUD
+        </button>
+        <button class="btn toggle" id="btn-pin" title="Pin Crawl window always on top of fullscreen browser">
+          <span class="t-dot" aria-hidden="true"></span>Pin
+        </button>
+        <button class="btn toggle" id="btn-compact" title="Toggle compact floating cockpit mode">Mini</button>
+      </div>
+
+      <div class="act-group">
+        <button class="btn" id="btn-bench" title="Policy, Timing Lab & Engine Settings">Tuning</button>
+        <button class="btn icon-only" id="btn-theme" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 2 A6 6 0 0 1 8 14 Z" fill="currentColor"/>
+          </svg>
+        </button>
+        <button class="btn icon-only" id="btn-quit" title="Quit Crawl and stop background server" aria-label="Quit Crawl">
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 2v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M4.8 4.2a5.2 5.2 0 1 0 6.4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="alert-bar" role="status" hidden>
+    <span id="alert-msg"></span>
+    <div id="alert-actions">
+      <button class="btn sm primary" id="alert-btn" hidden></button>
+      <button class="btn sm" id="alert-btn2" hidden></button>
+    </div>
+  </div>
+
+  <div id="workspace">
+    <section id="board-stage" aria-label="Live Board">
+      <div id="board-shell">
+        <div id="eval-bar" aria-label="Position evaluation">
+          <div id="eval-fill"></div>
+          <span id="eval-label" class="mono">0.0</span>
+        </div>
+        <div id="board-frame">
+          <canvas id="board-canvas" width="768" height="768"></canvas>
+          <div id="board-overlay-warn" hidden>Board alignment weak &mdash; auto-relocking&hellip;</div>
+        </div>
+      </div>
+
+      <div id="board-footer">
+        <div class="bf-left">
+          <span class="pill-tag" id="tag-turn">Turn: &mdash;</span>
+          <button class="btn xs" id="btn-flip-turn" title="Flip side-to-move (White / Black)" hidden>Flip W/B</button>
+          <button class="btn xs" id="btn-footer-sync" title="Re-read current screen position &amp; re-analyse now">Sync</button>
+          <span class="pill-tag" id="tag-you">You: &mdash;</span>
+          <span class="pill-tag" id="tag-lock"><i class="s-dot" id="lock-dot"></i> <span id="lock-val">&mdash;</span></span>
+          <span class="pill-tag mono"><i class="s-dot" id="ws-dot"></i> <span id="meta-fps">0 fps</span></span>
+        </div>
+        <div class="bf-right">
+          <span class="fen mono" id="fen-text" title="Current FEN">&mdash;</span>
+          <button class="btn xs" id="btn-copy-fen" title="Copy current FEN">FEN</button>
+        </div>
+      </div>
+    </section>
+
+    <aside id="inspector">
+      <section class="card" id="turn-card">
+        <div class="card-h">
+          <span class="title">Engine &amp; Move</span>
+          <span class="aux mono" id="turn-profile">Ready</span>
+        </div>
+        <div class="card-b">
+          <div id="turn-hero">
+            <div class="hero-left">
+              <span class="turn-label">Suggested move</span>
+              <div class="hero-move-row">
+                <strong class="mono" id="turn-move">&mdash;</strong>
+                <span class="rank-pill" id="turn-rank" hidden></span>
+                <span class="eval-pill mono" id="turn-eval" hidden></span>
+              </div>
+            </div>
+            <div class="hero-actions">
+              <button class="btn sm accent" id="turn-playnow" hidden>Move Now</button>
+              <button class="btn sm" id="turn-abort" hidden>Cancel</button>
+            </div>
+          </div>
+
+          <div id="think-track" aria-hidden="true"><div id="think-fill"></div></div>
+          <div class="turn-times mono">
+            <span id="turn-think">Think: &mdash;</span>
+            <span id="turn-wait">Clock: <b id="meta-clock">&mdash;:&mdash;</b></span>
+          </div>
+
+          <div id="multipv" aria-label="Engine candidate moves">
+            <div class="mpv-empty">Engine lines appear here when active.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="setup-card">
+        <div class="card-b setup-grid">
+          <div class="s-row">
+            <div class="s-item">
+              <span class="s-label">Mode</span>
+              <div class="seg" id="q-mode" role="group" aria-label="Assist mode">
+                <button data-val="true" class="on" title="Move pieces automatically">Auto-Play</button>
+                <button data-val="false" title="Show arrows only without touching mouse">Guide</button>
+              </div>
+            </div>
+            <div class="s-item">
+              <span class="s-label">Play as <span class="mono" id="q-color-resolved"></span></span>
+              <div class="seg" id="q-color" role="group" aria-label="Play as color">
+                <button data-val="auto" class="on">Auto</button>
+                <button data-val="w">White</button>
+                <button data-val="b">Black</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="s-item">
+            <div class="s-label-row">
+              <span class="s-label">Skill Band</span>
+              <span class="mono s-val" id="q-band-val">1800 &middot; Club</span>
+            </div>
+            <input type="range" id="q-band" min="1200" max="2700" step="25" value="2600" aria-label="Target skill rating">
+          </div>
+
+          <div class="s-item">
+            <div class="s-label-row">
+              <span class="s-label">Clock <span class="mono" id="q-tc-custom">10+0</span></span>
+              <button class="btn xs" id="btn-toggle-sync" title="Sync remaining clock manually">Sync</button>
+            </div>
+            <div class="seg seg-4" id="q-tc" role="group" aria-label="Time control presets">
+              <button data-init="180" data-inc="2">3+2</button>
+              <button data-init="300" data-inc="0">5+0</button>
+              <button data-init="600" data-inc="0">10+0</button>
+              <button data-init="900" data-inc="10">15+10</button>
+            </div>
+            <div id="sync-drawer" hidden>
+              <input type="number" id="sync-min" min="0" max="180" step="1" placeholder="min" aria-label="Remaining minutes">
+              <span class="mono">:</span>
+              <input type="number" id="sync-sec" min="0" max="59" step="1" placeholder="sec" aria-label="Remaining seconds">
+              <button class="btn xs primary" id="btn-sync-clock">Set</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="work-card">
+        <div id="work-tabs" role="tablist">
+          <button role="tab" class="on" data-wtab="moves">Moves <span class="mono tab-badge" id="tbl-count">0</span></button>
+          <button role="tab" data-wtab="stats">Stats</button>
+          <button role="tab" data-wtab="logs">Logs <span class="mono tab-badge warn" id="log-alert-badge" hidden></span></button>
+          <button class="btn xs" id="btn-rescan" title="Re-scan board &amp; reset tracking" style="margin-left:auto">Re-scan</button>
+        </div>
+
+        <div class="work-pane" id="pane-moves">
+          <div id="pace-strip" aria-label="Recent think-time timeline"></div>
+          <div id="tbl-toolbar">
+            <button class="chip on" data-f="all">All</button>
+            <button class="chip" data-f="us">Ours</button>
+            <button class="chip" data-f="non1">Non-#1</button>
+            <button class="chip" data-f="err">&ge;100cp</button>
+            <button class="chip" id="tbl-sortbtn" style="margin-left:auto">Newest &darr;</button>
+          </div>
+          <div id="tbl-scroll">
+            <div id="tbl-empty" class="empty-msg">Moves and think-time pacing appear here as you play.</div>
+            <table class="mv">
+              <thead>
+                <tr>
+                  <th>#</th><th>Move</th><th>Side</th><th>Think</th>
+                  <th>Rank</th><th>Loss</th><th>Phase</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="work-pane" id="pane-stats" hidden>
+          <div id="kpis">
+            <div class="k"><span class="k-lab">Our moves</span><b class="mono" id="k-moves">0</b></div>
+            <div class="k"><span class="k-lab">Avg loss</span><b class="mono" id="k-acpl">&mdash;</b></div>
+            <div class="k"><span class="k-lab">Best-move %</span><b class="mono" id="k-top1">&mdash;</b></div>
+            <div class="k"><span class="k-lab">Median think</span><b class="mono" id="k-p50">&mdash;</b></div>
+          </div>
+          <div class="stats-actions">
+            <button class="btn sm" id="btn-export">Export Session JSON</button>
+          </div>
+        </div>
+
+        <div class="work-pane" id="pane-logs" hidden>
+          <div id="con-toolbar">
+            <button class="chip on" data-l="all">All</button>
+            <button class="chip" data-l="inf">Info</button>
+            <button class="chip" data-l="wrn">Warn <span id="wrn-count"></span></button>
+            <button class="chip" data-l="err">Error <span id="err-count"></span></button>
+            <input type="text" id="con-search" placeholder="Filter (/)" aria-label="Filter logs">
+            <button class="chip on" id="con-follow">Follow</button>
+          </div>
+          <div id="con-scroll" aria-live="off"></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div id="bench-backdrop" hidden></div>
+<aside id="bench" aria-label="Tuning and Settings">
+  <div id="bench-tabs" role="tablist">
+    <button role="tab" class="on" data-tab="policy">Policy</button>
+    <button role="tab" data-tab="timing">Timing</button>
+    <button role="tab" data-tab="settings">Settings</button>
+    <button class="btn sm" id="bench-close" aria-label="Close panel">Close</button>
+  </div>
+  <div id="bench-body"></div>
+  <div id="applybar">
+    <div class="apply-info">
+      <strong id="apply-count">0 unsaved changes</strong>
+      <span id="apply-scope"></span>
+    </div>
+    <div class="apply-btns">
+      <button class="btn sm" id="apply-discard">Discard</button>
+      <button class="btn sm primary" id="apply-save" title="Save &amp; apply (Ctrl+S)">Save &amp; Apply</button>
+    </div>
+  </div>
+</aside>
+
+<div id="toast" role="status" hidden></div>
+<div id="ws-banner">Disconnected from local service &mdash; reconnecting&hellip;</div>
+
+<dialog id="calib">
+  <div id="calib-inner">
+    <div id="calib-head">
+      <span class="title">Calibrate Board</span>
+      <select id="calib-monitor" aria-label="Monitor"></select>
+      <button class="btn sm primary" id="calib-auto">Auto-Detect Board</button>
+      <button class="btn sm" id="calib-now">Capture Now</button>
+      <button class="btn sm" id="calib-3s">Capture in 3s</button>
+      <span class="mono aux" id="calib-status"></span>
+    </div>
+    <div id="calib-body">
+      <div id="calib-stage">
+        <canvas id="calib-img" aria-label="Screen capture"></canvas>
+        <div id="calib-rect">
+          <div class="grid8"></div>
+          <i class="handle nw" data-h="nw" title="Resize top-left"></i>
+          <i class="handle ne" data-h="ne" title="Resize top-right"></i>
+          <i class="handle sw" data-h="sw" title="Resize bottom-left"></i>
+          <i class="handle se" data-h="se" title="Resize bottom-right"></i>
+        </div>
+      </div>
+      <div id="calib-side">
+        <div class="calib-note">Click <b>Auto-Detect Board</b> or drag on the screenshot. Drag inside the box to move, drag corners to resize, or nudge with arrow keys + <code>[</code>/<code>]</code>.</div>
+        <div id="snap-preview"><div class="grid8"></div></div>
+        <div id="calib-read" class="mono">X &mdash; &middot; Y &mdash; &middot; Size &mdash;</div>
+        <div id="calib-score-box" class="mono">Grid alignment: <b id="calib-score">&mdash;</b></div>
+        <div style="display:flex;gap:8px;margin-top:auto">
+          <button class="btn primary" id="calib-confirm" style="flex:1">Save Calibration</button>
+          <button class="btn" id="calib-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
