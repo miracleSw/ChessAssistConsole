@@ -20,6 +20,35 @@ title Crawl Console Server
 set "PY=python"
 if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
 
+"%PY%" --version >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Python not found. Please install Python 3.11+ from https://www.python.org/
+    pause
+    exit /b 1
+)
+
+rem First-time machine setup: install Python packages if missing
+"%PY%" -c "import fastapi, uvicorn, pydantic, yaml, chess, numpy, cv2, mss, pydirectinput" >nul 2>&1
+if errorlevel 1 (
+    echo Installing Python dependencies from requirements.txt ...
+    "%PY%" -m pip install -r requirements.txt
+    if errorlevel 1 (
+        echo [ERROR] Failed to install dependencies.
+        pause
+        exit /b 1
+    )
+)
+
+rem First-time machine setup: download Stockfish 19 if missing
+if not exist "vendor\stockfish\stockfish-windows-x86-64-universal.exe" (
+    echo Stockfish engine not found — downloading official Stockfish release ...
+    "%PY%" main.py setup
+    if errorlevel 1 (
+        pause
+        exit /b 1
+    )
+)
+
 netstat -ano | findstr ":8765 " | findstr "LISTENING" >nul 2>&1
 if %errorlevel%==0 (
     echo Crawl Console is already running on %URL%

@@ -81,6 +81,90 @@ def cmd_run(cfg: Config) -> int:
     return 0
 
 
+def cmd_setup(cfg: Config, target_path: Optional[str] = None, force: bool = False) -> int:
+    """Download and extract official Stockfish Windows x86-64 binary if missing."""
+    import json
+    import shutil
+    import urllib.request
+    import zipfile
+
+    dest = os.path.abspath(target_path or resolve_project_path(cfg.stockfish.path))
+    if os.path.isfile(dest) and not force:
+        print(f"Stockfish already installed: {dest}")
+        return 0
+
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    fallback_url = (
+        "https://github.com/official-stockfish/Stockfish/releases/latest/download/"
+        "stockfish-windows-x86-64-universal.zip"
+    )
+    dl_url = fallback_url
+    asset_name = "stockfish-windows-x86-64-universal.zip"
+    try:
+        req = urllib.request.Request(
+            "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest",
+            headers={"User-Agent": "Crawl-Setup"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            rel = json.loads(resp.read().decode("utf-8"))
+        assets = rel.get("assets", [])
+        picked = (
+            next((a for a in assets if "windows-x86-64-universal.zip" in a.get("name", "").lower()), None)
+            or next((a for a in assets if "windows-x86-64" in a.get("name", "").lower() and a.get("name", "").endswith(".zip")), None)
+        )
+        if picked and picked.get("browser_download_url"):
+            dl_url = picked["browser_download_url"]
+            asset_name = picked["name"]
+            print(f"Found official Stockfish release {rel.get('tag_name', '')}: {asset_name}")
+    except Exception as exc:  # noqa: BLE001
+        log.debug("GitHub release metadata lookup failed (%r); using direct latest URL", exc)
+
+    tmp_zip = dest + ".download.zip"
+    tmp_exe = dest + ".tmp.exe"
+    try:
+        print(f"Downloading {asset_name} ...")
+        req = urllib.request.Request(dl_url, headers={"User-Agent": "Crawl-Setup"})
+        with urllib.request.urlopen(req, timeout=60) as resp, open(tmp_zip, "wb") as out:
+            total = int(resp.headers.get("Content-Length") or 0)
+            done = 0
+            last_pct = -1
+            while True:
+                chunk = resp.read(256 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+                done += len(chunk)
+                if total > 0:
+                    pct = int(done * 100 / total)
+                    if pct >= last_pct + 10 or pct == 100:
+                        print(f"  {done / 1048576:.1f} / {total / 1048576:.1f} MB ({pct}%)", flush=True)
+                        last_pct = pct
+
+        print("Extracting Stockfish binary ...")
+        with zipfile.ZipFile(tmp_zip, "r") as zf:
+            exe_members = [m for m in zf.namelist() if m.lower().endswith(".exe")]
+            if not exe_members:
+                raise RuntimeError("No .exe binary found inside Stockfish archive")
+            chosen = next((m for m in exe_members if "universal" in m.lower()), exe_members[0])
+            with zf.open(chosen) as src, open(tmp_exe, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+        os.replace(tmp_exe, dest)
+        print(f"Stockfish installed successfully: {dest}")
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        log.error("Stockfish setup failed: %r", exc)
+        print(f"[ERROR] Failed to download Stockfish: {exc}")
+        print(f"Please download manually from https://stockfishchess.org/download/ and place at:\n  {dest}")
+        return 1
+    finally:
+        for p in (tmp_zip, tmp_exe):
+            if os.path.exists(p):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+
+
 def cmd_serve(cfg: Config, port: int, autostart: bool,
               exit_on_close: bool = False) -> int:
     set_dpi_awareness()
@@ -586,7 +670,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(prog="crawl")
     parser.add_argument("command", nargs="?", default="run",
-                        choices=["run", "serve", "peek", "calibrate", "selftest"])
+                        choices=["run", "serve", "peek", "calibrate", "selftest", "setup"])
     parser.add_argument("--config", default=None)
     parser.add_argument("--monitor", type=int, default=1)
     parser.add_argument("--port", type=int, default=8765)
@@ -604,6 +688,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.command == "peek":
         cmd_peek(cfg, force_bootstrap=args.force_bootstrap)
         return 0
+    if args.command == "setup":
+        return cmd_setup(cfg)
     if args.command == "selftest":
         return cmd_selftest(cfg)
     if args.command == "serve":

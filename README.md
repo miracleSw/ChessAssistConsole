@@ -53,24 +53,25 @@ mss ROI grab ──► BoardReader (64×48px tiles, dirty-mask)
 | `start_console.bat` | One-click Windows launcher (App Mode + auto-exit on window close) |
 | `docs/design_*.md` | Design references (architecture, CV pipeline, timing model, trajectories, move policy) |
 
-## Setup
+## Setup & Quick Start
 
-Requires: Windows 11, Python 3.12, and a browser with chess.com open.
+Requires: Windows 11, Python 3.11+, and a browser with chess.com open.
 
+**One-click on any fresh PC**: double-click `start_console.bat`.
+- Automatically installs missing Python packages from `requirements.txt`.
+- Automatically downloads & extracts the official Stockfish 19 Windows x86-64 binary (`python main.py setup`) into `vendor\stockfish\stockfish-windows-x86-64-universal.exe` if missing.
+- Launches Crawl in clean Desktop App Mode (`--app`, auto-exits server + Stockfish + HUD when you close the window).
+
+Or install manually from CLI:
 ```powershell
 python -m pip install -r requirements.txt
+python main.py setup
+python main.py serve --exit-on-close
 ```
 
-Download Stockfish 19 (Windows x86-64) and place the binary at:
-`vendor\stockfish\stockfish-windows-x86-64-universal.exe` (excluded from Git via `.gitignore`).
-
-## Quick Start (Console App)
-
-Double-click `start_console.bat` (or run `python main.py serve --exit-on-close`).
 - Click **Auto-Align** to lock onto the visible chessboard.
 - Choose **Guide** (arrows only) or **Auto-Play**, set **Play as** (`Auto`), pick **Skill Band** (`1200–2700`), and click **Start**.
 - Playing fullscreen? Enable **HUD** for click-through arrows directly over chess.com, or **Pin** + **Mini** to dock the console on top.
-- Closing the Crawl app window cleanly shuts down the server, Stockfish, and HUD automatically.
 
 ## Usage
 
